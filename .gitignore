@@ -28,3 +28,8 @@ venv
 
 /build
 docs/build
+
+# Gradle build artifacts
+.gradle/
+**/build/
+local.properties
