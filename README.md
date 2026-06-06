@@ -1,242 +1,200 @@
-# python-kasa
+# kotlin-kasa
 
-[![PyPI version](https://badge.fury.io/py/python-kasa.svg)](https://badge.fury.io/py/python-kasa)
-[![Build Status](https://github.com/python-kasa/python-kasa/actions/workflows/ci.yml/badge.svg)](https://github.com/python-kasa/python-kasa/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/python-kasa/python-kasa/branch/master/graph/badge.svg?token=5K7rtN5OmS)](https://codecov.io/gh/python-kasa/python-kasa)
-[![Documentation Status](https://readthedocs.org/projects/python-kasa/badge/?version=latest)](https://python-kasa.readthedocs.io/en/latest/?badge=latest)
+A Kotlin Android library for controlling TP-Link Kasa and Tapo smart home devices on your local network.
 
-python-kasa is a Python library to control TPLink's smart home devices (plugs, wall switches, power strips, and bulbs).
+## Overview
 
-This is a voluntary, community-driven effort and is not affiliated, sponsored, or endorsed by TPLink.
+kotlin-kasa is a port of [python-kasa](https://github.com/python-kasa/python-kasa) to Kotlin, packaged as an Android library module. It communicates with TP-Link devices over your local Wi-Fi network using the same protocols as the official apps — no cloud required.
 
-**Contributions in any form (adding missing features, reporting issues, fixing or triaging existing ones, improving the documentation, or device donations) are more than welcome!**
+**Current scope (core foundation):**
+- Legacy IOT devices (Kasa HS/KP/KL series) via XOR transport on TCP port 9999
+- Coroutine-based async API (`suspend fun`)
+- UDP device discovery on the local network
+- Device control: power on/off, alias, Wi-Fi scan, reboot, factory reset
 
----
+**Not yet ported:** SMART/Tapo protocol (AES/KLAP), SmartCam, full module library. Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Getting started
+## Requirements
 
-You can install the most recent release using pip:
-```
-pip install python-kasa
-```
+- Android API 21+ (Android 5.0 Lollipop)
+- Kotlin 1.9+
+- `INTERNET` permission in your app manifest; `CHANGE_WIFI_MULTICAST_STATE` for UDP discovery
 
-Alternatively, you can clone this repository and use `uv` to install the development version:
-```
-git clone https://github.com/python-kasa/python-kasa.git
-cd python-kasa/
-uv sync --all-extras
-uv run kasa
-```
+## Installation
 
-If you have not yet provisioned your device, [you can do so using the cli tool](https://python-kasa.readthedocs.io/en/latest/cli.html#provisioning).
+Add the library module to your project. From the repo root:
 
-## Discovering devices
-
-Running `kasa discover` will send discovery packets to the default broadcast address (`255.255.255.255`) to discover supported devices.
-If your device requires authentication to control it,
-you need to pass the credentials using `--username` and `--password` options or define `KASA_USERNAME` and `KASA_PASSWORD` environment variables.
-
-> [!NOTE]
-> If your system has multiple network interfaces, you can specify the broadcast address using the `--target` option.
-
-The `discover` command will automatically execute the `state` command on all the discovered devices:
-
-```
-$ kasa discover
-Discovering devices on 255.255.255.255 for 3 seconds
-
-== Bulb McBulby - L530 ==
-Host: 192.0.2.123
-Port: 80
-Device state: False
-Time:         2024-06-22 15:42:15+02:00 (tz: {'timezone': 'CEST'}
-Hardware:     3.0
-Software:     1.1.6 Build 240130 Rel.173828
-MAC (rssi):   5C:E9:31:aa:bb:cc (-50)
-== Primary features ==
-State (state): False
-Brightness (brightness): 11 (range: 0-100)
-Color temperature (color_temperature): 0 (range: 2500-6500)
-Light effect (light_effect): *Off* Party Relax
-
-== Information ==
-Signal Level (signal_level): 2
-Overheated (overheated): False
-Cloud connection (cloud_connection): False
-Update available (update_available): None
-Device time (device_time): 2024-06-22 15:42:15+02:00
-
-== Configuration ==
-HSV (hsv): HSV(hue=35, saturation=70, value=11)
-Auto update enabled (auto_update_enabled): False
-Light preset (light_preset): *Not set* Light preset 1 Light preset 2 Light preset 3 Light preset 4 Light preset 5 Light preset 6 Light preset 7
-Smooth transition on (smooth_transition_on): 2 (range: 0-60)
-Smooth transition off (smooth_transition_off): 20 (range: 0-60)
-
-== Debug ==
-Device ID (device_id): soneuniqueidentifier
-RSSI (rssi): -50 dBm
-SSID (ssid): HomeNet
-Current firmware version (current_firmware_version): 1.1.6 Build 240130 Rel.173828
-Available firmware version (available_firmware_version): None
+```kotlin
+// settings.gradle.kts
+include(":library")
 ```
 
-
-## Command line usage
-
-All devices support a variety of common commands (like `on`, `off`, and `state`).
-The syntax to control device is `kasa --host <host> <command>`:
-
-```
-$ kasa --host 192.0.2.123 on
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation(project(":library"))
+}
 ```
 
-Use `kasa --help` ([or consult the documentation](https://python-kasa.readthedocs.io/en/latest/cli.html#kasa-help)) to get a list of all available commands and options.
-Some examples of available options include JSON output (`--json`), more verbose output (`--verbose`), and defining timeouts (`--timeout` and `--discovery-timeout`).
-Refer [the documentation](https://python-kasa.readthedocs.io/en/latest/cli.html) for more details.
+Or publish locally and depend on the Maven artifact:
 
-> [!NOTE]
-> Each individual command may also have additional options, which are shown when called with the `--help` option.
-
-
-### Feature interface
-
-All devices are also controllable through a generic feature-based interface.
-The available features differ from device to device and are accessible using `kasa feature` command:
-
-```
-$ kasa --host 192.0.2.123 feature
-== Primary features ==
-State (state): False
-Brightness (brightness): 11 (range: 0-100)
-Color temperature (color_temperature): 0 (range: 2500-6500)
-Light effect (light_effect): *Off* Party Relax
-
-== Information ==
-Signal Level (signal_level): 2
-Overheated (overheated): False
-Cloud connection (cloud_connection): False
-Update available (update_available): None
-Device time (device_time): 2024-06-22 15:39:44+02:00
-
-== Configuration ==
-HSV (hsv): HSV(hue=35, saturation=70, value=11)
-Auto update enabled (auto_update_enabled): False
-Light preset (light_preset): *Not set* Light preset 1 Light preset 2 Light preset 3 Light preset 4 Light preset 5 Light preset 6 Light preset 7
-Smooth transition on (smooth_transition_on): 2 (range: 0-60)
-Smooth transition off (smooth_transition_off): 20 (range: 0-60)
-
-== Debug ==
-Device ID (device_id): soneuniqueidentifier
-RSSI (rssi): -50 dBm
-SSID (ssid): HomeNet
-Current firmware version (current_firmware_version): 1.1.6 Build 240130 Rel.173828
-Available firmware version (available_firmware_version): None
+```bash
+./gradlew :library:publishToMavenLocal
 ```
 
-Some features present configuration that can be changed:
-```
-kasa --host 192.0.2.123 feature color_temperature 2500
-Changing color_temperature from 0 to 2500
-New state: 2500
-```
+## Quick Start
 
-> [!NOTE]
-> When controlling hub-connected devices, you need to pass the device ID of the connected device as an option: `kasa --host 192.0.2.200 feature --child someuniqueidentifier target_temperature 21`
+### Connect to a known device
 
+```kotlin
+import com.tplink.kasa.iot.IotPlug
+import kotlinx.coroutines.runBlocking
 
-## Library usage
+fun main() = runBlocking {
+    val plug = IotPlug("192.168.1.42")
+    plug.update()
 
-```
-import asyncio
-from kasa import Discover
+    println("Alias : ${plug.alias}")
+    println("Model : ${plug.model}")
+    println("On    : ${plug.isOn}")
 
-async def main():
-    dev = await Discover.discover_single("192.0.2.123", username="un@example.com", password="pw")
-    await dev.turn_on()
-    await dev.update()
+    plug.turnOn()
+    plug.update()
+    println("On    : ${plug.isOn}")  // true
 
-if __name__ == "__main__":
-    asyncio.run(main())
+    plug.disconnect()
+}
 ```
 
-If you want to use this library in your own project, a good starting point is [the tutorial in the documentation](https://python-kasa.readthedocs.io/en/latest/tutorial.html).
+### Discover devices on the network
 
-You can find several code examples in the API documentation [How to guides](https://python-kasa.readthedocs.io/en/latest/guides.html).
+```kotlin
+import com.tplink.kasa.discover.Discover
 
-Information about the library design and the way the devices work can be found in the [topics section](https://python-kasa.readthedocs.io/en/latest/topics.html).
+val devices = Discover.discover(timeout = 5)
+for ((ip, device) in devices) {
+    println("$ip  ${device.alias}  (${device.model})")
+}
+```
 
-## Contributing
+### Connect using `Device.connect`
 
-Contributions are very welcome! The easiest way to contribute is by [creating a fixture file](https://python-kasa.readthedocs.io/en/latest/contribute.html#contributing-fixture-files) for the automated test suite if your device hardware and firmware version is not currently listed as supported.
-Please refer to [our contributing guidelines](https://python-kasa.readthedocs.io/en/latest/contribute.html).
+```kotlin
+import com.tplink.kasa.device.Device
+import com.tplink.kasa.DeviceConfig
 
-## Supported devices
+val device = Device.connect(config = DeviceConfig(host = "192.168.1.42"))
+device.update()
+println(device.alias)
+device.disconnect()
+```
 
-The following devices have been tested and confirmed as working. If your device is unlisted but working, please consider [contributing a fixture file](https://python-kasa.readthedocs.io/en/latest/contribute.html#contributing-fixture-files).
+## API Reference
 
-> [!NOTE]
-> The hub attached Tapo buttons S200B and S200D do not currently support alerting when the button is pressed.
+### `IotPlug`
 
-> [!NOTE]
-> Some firmware versions of Tapo Cameras will not authenticate unless you enable "Tapo Lab" > "Third-Party Compatibility" in the native Tapo app.
-> Alternatively, you can factory reset and then prevent the device from accessing the internet.
+The main entry point for legacy Kasa devices.
 
-<!--Do not edit text inside the SUPPORTED section below -->
-<!--SUPPORTED_START-->
-### Supported Kasa devices
+```kotlin
+val plug = IotPlug("192.168.1.42")
+plug.update()                       // fetch current state
+plug.isOn                           // Boolean
+plug.turnOn()                       // suspend, returns raw response map
+plug.turnOff()
+plug.setState(on = true)
+plug.setAlias("Kitchen Plug")
+plug.reboot()
+plug.factoryReset()
+plug.wifiScan()                     // List<WifiNetwork>
+plug.wifiJoin("MySSID", "pass")
+plug.disconnect()                   // closes TCP connection
+```
 
-- **Plugs**: EP10, EP25[^2], HS100[^2], HS103, HS105, HS110, KP100, KP105, KP115, KP125, KP125M[^1], KP401
-- **Power Strips**: EP40, EP40M[^1], HS107, HS300, KP200, KP303, KP400
-- **Wall Switches**: ES20M, HS200[^2], HS210, HS220[^2], KP405, KS200, KS200M, KS205[^1], KS220, KS220M, KS225[^1], KS230, KS240[^1]
-- **Bulbs**: KL110, KL110B, KL120, KL125, KL130, KL135, KL50, KL60, LB100, LB110, LB130
-- **Light Strips**: KL400L10, KL400L5, KL420L5, KL430
-- **Hubs**: KH100[^1]
-- **Hub-Connected Devices[^3]**: KE100[^1]
+### `DeviceConfig`
 
-### Supported Tapo[^1] devices
+Controls connection parameters:
 
-- **Plugs**: P100, P105, P110, P110M, P115, P125M, P135, TP10, TP15
-- **Power Strips**: P210M, P300, P304M, P306, P316M, TP25
-- **Wall Switches**: S210, S220, S500, S500D, S505, S505D, TS15
-- **Bulbs**: L430C, L430P, L510B, L510E, L530B, L530E, L535E, L630
-- **Light Strips**: L900-10, L900-5, L920-5, L930-5
-- **Cameras**: C100, C101, C110, C210, C220, C225, C325WB, C460, C520WS, C720, TC40, TC65, TC70
-- **Doorbells and chimes**: D100C, D130, D230
-- **Vacuums**: RV20 Max Plus, RV30 Max
-- **Hubs**: H100, H200
-- **Hub-Connected Devices[^3]**: S200B, S200D, T100, T110, T300, T310, T315
+```kotlin
+DeviceConfig(
+    host = "192.168.1.42",
+    timeout = 5,                    // seconds (default 5)
+    portOverride = null,            // override default port 9999
+    credentials = Credentials("user@example.com", "password"),
+)
+```
 
-<!--SUPPORTED_END-->
-[^1]: Model requires authentication
-[^2]: Newer versions require authentication
-[^3]: Devices may work across TAPO/KASA branded hubs
+### `Discover`
 
-See [supported devices in our documentation](SUPPORTED.md) for more detailed information about tested hardware and software versions.
+```kotlin
+// Broadcast discovery — returns Map<String (IP), Device>
+val devices = Discover.discover(
+    target = "255.255.255.255",
+    timeout = 5,
+    credentials = null,
+    onDiscovered = { device -> println("Found: ${device.alias}") },
+)
 
-## Resources
+// Direct single-device lookup (no UDP, just TCP update)
+val device = Discover.discoverSingle("192.168.1.42")
+```
 
-### Developer Resources
+### Exceptions
 
-* [softScheck's github contains lot of information and wireshark dissector](https://github.com/softScheck/tplink-smartplug)
-* [TP-Link Smart Home Device Simulator](https://github.com/plasticrake/tplink-smarthome-simulator)
-* [Unofficial API documentation](https://github.com/plasticrake/tplink-smarthome-api)
-* [Another unofficial API documentation](https://github.com/whitslack/kasa)
-* [pyHS100](https://github.com/GadgetReactor/pyHS100) provides synchronous interface and is the unmaintained predecessor of this library.
+| Class | Meaning |
+|---|---|
+| `KasaException` | Base for all library errors |
+| `KasaTimeoutException` | Request timed out |
+| `DeviceError` | Device returned a protocol error code |
+| `AuthenticationError` | Bad credentials |
+| `UnsupportedDeviceError` | Device type not yet supported |
 
+## Building
 
-### Library Users
+```bash
+# Set Android SDK path first
+echo "sdk.dir=/path/to/your/android-sdk" >> local.properties
 
-* [Home Assistant](https://www.home-assistant.io/integrations/tplink/)
-* [MQTT access to TP-Link devices, using python-kasa](https://github.com/flavio-fernandes/mqtt2kasa)
-* [Homebridge Kasa Python Plug-In](https://github.com/ZeliardM/homebridge-kasa-python)
+# Compile
+./gradlew :library:compileDebugKotlin
 
-### Other related projects
+# Run unit tests (JVM, no device required)
+./gradlew :library:test
 
-* [PyTapo - Python library for communication with Tapo Cameras](https://github.com/JurajNyiri/pytapo)
-  * [Home Assistant integration](https://github.com/JurajNyiri/HomeAssistant-Tapo-Control)
-* [Tapo P100 (Tapo plugs, Tapo bulbs)](https://github.com/fishbigger/TapoP100)
-  * [Home Assistant integration](https://github.com/fishbigger/HomeAssistant-Tapo-P100-Control)
-* [plugp100, another tapo library](https://github.com/petretiandrea/plugp100)
-  * [Home Assistant integration](https://github.com/petretiandrea/home-assistant-tapo-p100)
-* [rust and python implementation for tapo devices](https://github.com/mihai-dinculescu/tapo/)
+# Build AAR
+./gradlew :library:assembleRelease
+```
+
+## Supported Devices
+
+See [SUPPORTED.md](SUPPORTED.md) for the full tested device list. The core foundation targets legacy IOT devices (Kasa HS/KP/KL/EP series). SMART/Tapo devices are modelled in `DeviceFamily` and `DeviceEncryptionType` but the SMART protocol transport is not yet implemented.
+
+## Architecture
+
+```
+library/src/main/kotlin/com/tplink/kasa/
+├── Credentials.kt           — authentication credentials + default credential map
+├── DeviceType.kt            — device type enum (Plug, Bulb, Strip, Camera, …)
+├── DeviceConfig.kt          — connection parameters, DeviceFamily, DeviceEncryptionType
+├── exceptions/
+│   ├── KasaException.kt     — exception hierarchy
+│   └── SmartErrorCode.kt    — ~60 SMART protocol error codes
+├── transports/
+│   ├── BaseTransport.kt     — abstract transport interface
+│   └── XorTransport.kt      — TCP transport with XOR encryption (port 9999)
+├── protocols/
+│   ├── BaseProtocol.kt      — abstract protocol interface
+│   └── IotProtocol.kt       — IOT query protocol with retry/backoff
+├── device/
+│   ├── Device.kt            — abstract device base class + DeviceInfo, WifiNetwork
+│   ├── Feature.kt           — individual device feature
+│   └── Module.kt            — device module scaffold
+├── iot/
+│   ├── IotDevice.kt         — legacy IOT device base (sysinfo, relay, wifi)
+│   └── IotPlug.kt           — smart plug implementation
+└── discover/
+    └── Discover.kt          — UDP broadcast discovery (port 9999)
+```
+
+## License
+
+GPL-3.0 — see [LICENSE](LICENSE).
